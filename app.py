@@ -1,44 +1,85 @@
-from fastapi import FastAPI
-from contextlib import asynccontextmanager
+from fastapi import FastAPI, HTTPException
+import asyncio
 import os
+from dotenv import load_dotenv
 
-class AgentManager:
-    def __init__(self):
-        self.agents = {}
-        self.initialized = False
-    
-    async def init(self):
-        if not self.initialized:
-            self.agents = {i: f"Agent_{i}" for i in range(100)}
-            self.initialized = True
-
-manager = AgentManager()
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    try:
-        await manager.init()
-        print("✅ Agents initialized")
-    except Exception as e:
-        print(f"Init error: {e}")
-    yield
-    print("Shutting down...")
+load_dotenv()
 
 app = FastAPI(
     title="Autonomic Enterprise",
-    description="Supply Chain AI",
-    version="1.0.0",
-    lifespan=lifespan
+    description="100 AI Agents Orchestrating Enterprise",
+    version="1.0.0"
 )
 
-@app.get("/healthz")
-async def healthz():
-    return {"status":"healthy","agents":len(manager.agents),"ready":True}
+# Global agent cache (initialize only when needed)
+agent_cache = {}
+AGENT_COUNT = 100
 
-@app.get("/research")
-async def research(query: str = "Tesla supply chain"):
-    return {"query": query, "agents_used": len(manager.agents), "status": "processing"}
+def get_or_create_agent(agent_id: int):
+    """Create agent on-demand (not all upfront)"""
+    if agent_id not in agent_cache:
+        from agents.base_agent import SalesAgent, OpsAgent, ComplianceAgent
+        
+        if agent_id <= 30:
+            agent_cache[agent_id] = SalesAgent(agent_id, "sales", "lead_research")
+        elif agent_id <= 60:
+            agent_cache[agent_id] = OpsAgent(agent_id, "ops", "data_sync")
+        else:
+            agent_cache[agent_id] = ComplianceAgent(agent_id, "compliance", "policy_check")
+    
+    return agent_cache[agent_id]
+
+@app.get("/")
+async def home():
+    return {
+        "name": "Autonomic Enterprise",
+        "agents": AGENT_COUNT,
+        "status": "ready"
+    }
+
+@app.get("/health")
+async def health():
+    return {
+        "status": "healthy",
+        "agents_cached": len(agent_cache),
+        "max_agents": AGENT_COUNT
+    }
+
+@app.get("/agents/status")
+async def agents_status():
+    return {
+        "total_agents": AGENT_COUNT,
+        "active_agents": len(agent_cache),
+        "memory_efficient": True
+    }
+
+@app.post("/execute/sales/research")
+async def research_lead(company: str):
+    agent = get_or_create_agent(1)
+    result = await agent.research_company(company)
+    return {"agent_id": 1, "result": result}
+
+@app.post("/execute/ops/sync")
+async def sync_data(source: str, destination: str, data: dict):
+    agent = get_or_create_agent(31)
+    result = await agent.sync_crm_erp(data)
+    return {"agent_id": 31, "result": result}
+
+@app.post("/execute/compliance/policy")
+async def check_policy(action: str):
+    agent = get_or_create_agent(61)
+    result = await agent.check_policy(action)
+    return {"agent_id": 61, "result": result}
+
+@app.post("/execute/any")
+async def execute_agent(agent_id: int, prompt: str):
+    if agent_id < 1 or agent_id > AGENT_COUNT:
+        return {"error": f"Agent {agent_id} not found (1-{AGENT_COUNT})"}
+    agent = get_or_create_agent(agent_id)
+    result = await agent.execute(prompt)
+    return {"agent_id": agent_id, "result": result}
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", 8000)))
+    uvicorn.run(app, host="0.0.0.0", port=8000, reload=False)
+
