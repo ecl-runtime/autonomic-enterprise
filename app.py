@@ -12,6 +12,9 @@ app = FastAPI(
     description="1000 AI Agents Orchestrating Enterprise",
     version="1.0.0"
 )
+@app.get("/healthz")
+def healthz():
+    return {"status":"healthy","agents":1000}
 
 manager = None
 
