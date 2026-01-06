@@ -88,5 +88,8 @@ async def research_lead(company: str):
 # Add other endpoints as needed...
 
 if __name__ == "__main__":
+    import os
+    port = int(os.environ.get("PORT", 8000))
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000, reload=False)
+    uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
+
