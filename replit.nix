@@ -1,3 +1,3 @@
 { pkgs }: {
-  deps = [pkgs.python310Full pkgs.uv];
+  deps = [pkgs.python310Full pkgs.nodePackages.npm];
 }
